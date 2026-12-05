@@ -2,6 +2,14 @@
 
 Workbench is a browser IDE with a web preview, a Python interpreter, and an AI assistant that can edit project files and run commands.
 
+## Windows desktop app
+
+From this folder, run `npm ci` and `npm run desktop` to build and open Workbench in Electron. The source launch reads this folder's `.env.local`.
+
+Run `npm run desktop:package` to build an unsigned Windows installer in `release/`. The installed app bundles its Node.js runtime. After its first launch, configure AI or GitHub in `%APPDATA%\Workbench IDE\.env.local` and restart Workbench. Desktop accounts and projects use the desktop app's data folder. The Docker requirement for Bash commands also applies to the desktop app.
+
+Installed copies check GitHub Releases at startup and every 30 minutes. The top bar's Refresh / update control checks immediately; when a download is ready, click Restart to update. The same desktop data folder is retained. To publish an update, raise the version in `package.json` and the lockfile, then push a matching `v<version>` tag. The Windows release workflow uploads the installer and its update metadata. The first copy with this control must be installed once.
+
 ## Run locally
 
 1. Install Node.js 24 or newer and run `npm ci`.

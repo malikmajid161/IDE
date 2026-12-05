@@ -25,7 +25,20 @@ import {
   PanelLeftIcon,
   MessageSquareIcon,
   PanelBottomIcon,
+  RefreshCwIcon,
 } from 'lucide-react';
+
+type UpdateState = { status: string; detail?: string; version?: string };
+declare global {
+  interface Window {
+    workbenchDesktop?: {
+      getUpdateState: () => Promise<UpdateState>;
+      checkForUpdates: () => Promise<UpdateState>;
+      installUpdate: () => Promise<void>;
+      onUpdateStatus: (listener: (state: UpdateState) => void) => () => void;
+    };
+  }
+}
 
 const EditorPane = dynamic(() => import('@/components/EditorPane'), { ssr: false });
 
@@ -49,6 +62,14 @@ export default function IDEPage() {
   const [showAI, setShowAI] = useState(true);
   const [showTerminal, setShowTerminal] = useState(true);
   const [preview, setPreview] = useState<{ html: string; revision: number } | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
+
+  useEffect(() => {
+    const desktop = window.workbenchDesktop;
+    if (!desktop) return;
+    void desktop.getUpdateState().then(setUpdateState);
+    return desktop.onUpdateStatus(setUpdateState);
+  }, []);
 
   // Active file derived from active tab
   const activeTab = tabs.find((t) => t.id === activeTabId) || null;
@@ -439,6 +460,21 @@ export default function IDEPage() {
 
         <div className="flex-1" />
 
+        <button className="work-toggle" aria-label={updateState.status === 'ready' ? 'Restart to update' : 'Refresh or check for updates'}
+          title={updateState.status === 'ready' ? 'Restart to install update' : `Refresh / check updates${updateState.version ? ` · v${updateState.version}` : ''}`}
+          onClick={async () => {
+            const desktop = window.workbenchDesktop;
+            if (!desktop) { window.location.reload(); return; }
+            if (updateState.status === 'ready') { await desktop.installUpdate(); return; }
+            setUpdateState({ ...updateState, status: 'checking' });
+            await desktop.checkForUpdates();
+          }}>
+          <RefreshCwIcon size={15} className={['checking', 'downloading'].includes(updateState.status) ? 'animate-spin' : ''} />
+          <span className="hidden lg:inline">{updateState.status === 'ready' ? 'Restart to update' :
+            updateState.status === 'checking' ? 'Checking…' : updateState.status === 'downloading' ? 'Downloading…' :
+            updateState.status === 'current' ? 'Up to date' : updateState.status === 'error' ? 'Update failed' : 'Refresh / update'}</span>
+        </button>
+
         {/* Language indicator */}
         {activeFile && (
           <span className="text-[12px] text-[#888] hidden sm:block">{getLanguageLabel()}</span>
@@ -527,6 +563,26 @@ export default function IDEPage() {
               currentFilename={activeFile?.name}
               projectFiles={files.map(({ name, content }) => ({ name, content }))}
               onProjectAction={applyProjectAction}
+              onRunProject={async () => {
+                const project = latestFiles.current;
+                const packageFile = project.find((file) => file.name === 'package.json');
+                if (packageFile) {
+                  try {
+                    const scripts = JSON.parse(packageFile.content).scripts;
+                    const script = scripts?.start ? 'start' : scripts?.dev ? 'dev' : null;
+                    if (script) {
+                      const succeeded = await runCommand(`npm run ${script}`, project);
+                      return succeeded ? `Ran npm run ${script}. See the terminal output.`
+                        : `npm run ${script} failed. See the terminal output for the error.`;
+                    }
+                  } catch {}
+                }
+                const html = project.find((file) => file.name === 'index.html') ?? project.find((file) => file.language === 'html');
+                const target = html ?? activeFile;
+                if (!target) return 'Open a file or add a project entry point first.';
+                await runCode(target, project);
+                return `Ran ${target.name}. See the preview or terminal output.`;
+              }}
               onInsertCode={(code, provider) => {
                 if (activeFile) {
                   handleEditorChange(activeFile.content + '\n' + code, provider);

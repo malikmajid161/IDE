@@ -1,4 +1,6 @@
 /.next/
+/.next-desktop/
+/release/
 /node_modules/
 /.env.local
 /.env.*

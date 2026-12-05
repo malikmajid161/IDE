@@ -1,0 +1,19 @@
+{
+  "appId": "com.workbench.ide",
+  "publish": { "provider": "github", "owner": "malikmajid161", "repo": "IDE" },
+  "directories": { "output": "release" },
+  "files": [
+    "desktop/main.cjs",
+    "desktop/preload.cjs",
+    "desktop/server.cjs",
+    "next.config.mjs",
+    "public/**/*",
+    ".env.local.example",
+    ".next-desktop/BUILD_ID",
+    ".next-desktop/*.json",
+    ".next-desktop/server/**/*",
+    ".next-desktop/static/**/*",
+    "!.next-desktop/**/*.map"
+  ],
+  "win": { "target": "nsis", "signAndEditExecutable": false }
+}

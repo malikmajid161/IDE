@@ -12,6 +12,7 @@ interface Props {
   currentFilename?: string;
   projectFiles: ProjectFile[];
   onProjectAction: (action: ProjectAction) => Promise<string>;
+  onRunProject: () => Promise<string>;
   onInsertCode?: (code: string, provider: ProjectAction['provider']) => void;
 }
 
@@ -22,7 +23,7 @@ const QUICK_ACTIONS = [
   { label: '🧪 Add tests', prompt: 'Create separate files with unit tests for this code.', write: true },
 ];
 
-export default function AIPanel({ currentCode, currentLanguage, currentFilename, projectFiles, onProjectAction, onInsertCode }: Props) {
+export default function AIPanel({ currentCode, currentLanguage, currentFilename, projectFiles, onProjectAction, onRunProject, onInsertCode }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: uuidv4(),
@@ -69,11 +70,19 @@ export default function AIPanel({ currentCode, currentLanguage, currentFilename,
     setIsLoading(true);
 
     try {
+      if (write && /\b(run|start|execute)\b[\s\S]*\b(project|app|website)\b/i.test(content) &&
+          !/\b(build|create|write|fix|edit|change|test)\b/i.test(content)) {
+        const reply = await onRunProject();
+        setMessages((prev) => [...prev, { id: uuidv4(), role: 'assistant', content: reply }]);
+        return;
+      }
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
+          messages: write
+            ? [{ role: 'user', content }]
+            : newMessages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
           code: currentCode,
           language: currentLanguage,
           filename: currentFilename,

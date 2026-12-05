@@ -14,7 +14,7 @@ let connection: DatabaseSync | undefined;
 
 function database() {
   if (connection) return connection;
-  const directory = join(process.cwd(), '.workbench');
+  const directory = process.env.WORKBENCH_DATA_DIR || join(process.cwd(), '.workbench');
   mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(join(directory, 'accounts.sqlite'));
   db.exec(`
